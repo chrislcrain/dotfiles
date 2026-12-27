@@ -1,0 +1,19 @@
+{{- $s := includeTemplate "secrets" . | fromJson -}}
+[core]
+	editor = nvim -f
+  excludesfile = ~/.config/git/ignore
+[include]
+    path = ~/.local/config/git/config
+[user]
+	name = {{ index $s "git_name" | default .chezmoi.username }}
+{{- with index $s "git_email" }}
+	email = {{ . }}
+{{- end }}
+[push]
+  autoSetupRemote = true
+[pull]
+  rebase = false
+{{- if ne .chezmoi.username "coder" }}
+[url "git@github.com:"]
+	insteadOf = https://github.com/
+{{- end }}

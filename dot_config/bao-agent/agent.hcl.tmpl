@@ -1,0 +1,40 @@
+{{- $s := includeTemplate "secrets" . | fromJson -}}
+# OpenBao Agent for this machine. Runs as a launchd job (Library/LaunchAgents/
+# dev.openbao.agent.plist) from login and keeps ~/.vault-token fresh, so no
+# shell ever needs a secret in its environment. The token is renewed before
+# expiry and re-authenticated from scratch at max_ttl.
+#
+# The address, the AppRole role id and any extra stanzas (templates the agent
+# should render) come from the secret backend; see README "Private values".
+# The AppRole secret half lives at ~/.config/bao-agent/secret-id (0600), issued
+# once per device by an admin.
+pid_file = "{{ .chezmoi.homeDir }}/.config/bao-agent/agent.pid"
+
+vault {
+  address = "{{ index $s "bao_addr" }}"
+  retry { num_retries = 12 }
+}
+
+# Ride out outages instead of dying. When the server is unreachable (VPN down,
+# laptop asleep) reads fail; without this the agent exits after exhausting
+# retries and launchd thrashes relaunching it into the same wall. The token
+# already on disk stays valid meanwhile.
+template_config {
+  exit_on_retry_failure = false
+}
+
+auto_auth {
+  method "approle" {
+    config = {
+      role_id_file_path                   = "{{ .chezmoi.homeDir }}/.config/bao-agent/role-id"
+      secret_id_file_path                 = "{{ .chezmoi.homeDir }}/{{ index $s "bao_secret_id_path" | default ".config/bao-agent/secret-id" }}"
+      remove_secret_id_file_after_reading = false
+    }
+  }
+  sink "file" {
+    config = { path = "{{ .chezmoi.homeDir }}/.vault-token", mode = 0600 }
+  }
+}
+{{ with index $s "bao_agent_extra" }}
+{{ . | trim | replace "$HOME" $.chezmoi.homeDir }}
+{{ end -}}

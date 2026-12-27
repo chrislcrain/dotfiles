@@ -1,0 +1,14 @@
+.config/ohmyzsh/.oh-my-zsh/cache
+worktree/
+{{ if ne .chezmoi.os "darwin" }}
+# launchd is macOS-only, and ~/.ssh/config points at the 1Password agent
+# socket, which only exists there.
+Library/**
+.config/bao-agent/**
+.ssh/**
+{{ else if not .chezmoi.config.secret.command }}
+# These are filled entirely from the secret backend (README "Private values").
+Library/**
+.config/bao-agent/**
+.ssh/identity.pub
+{{ end }}
